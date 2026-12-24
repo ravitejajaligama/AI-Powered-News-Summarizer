@@ -107,21 +107,22 @@ export default function TopicsPage() {
                 .map(category => categoryToIndexMap[category])
                 .filter(index => index !== undefined);
 
-            const userId = localStorage.getItem('userId');
-            if (!userId) {
-                throw new Error('User ID not found. Please log in again.');
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                throw new Error('Please sign in to save your topics.');
             }
 
             const response = await axios.post('http://localhost:5000/api/updateCategories', {
-                userId,
                 selectedCategories: categoryIndices
+            }, {
+                headers: { Authorization: `Bearer ${token}` }
             });
 
             if (response.status === 200) {
                 navigate('/main');
             }
         } catch (err) {
-            setError(err.message || 'An error occurred while updating preferences');
+            setError(err.response?.data?.message || err.message || 'An error occurred while updating preferences');
             console.error('Error:', err);
         } finally {
             setIsLoading(false);
