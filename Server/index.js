@@ -62,6 +62,10 @@ if (!SECRET_KEY) {
 const PYTHON = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 
 const SALT_ROUNDS = 10;
+
+const createToken = (user) =>
+  jwt.sign({ userId: user._id, username: user.username }, SECRET_KEY, { expiresIn: "1h" });
+
 const isBcryptHash = (value) => /^\$2[aby]\$\d{2}\$.{53}$/.test(value || "");
 
 // Accounts created before passwords were hashed still hold plain text.
@@ -91,11 +95,7 @@ app.post('/login', async (req, res) => {
       return res.json({ message: "The password is Incorrect" });
     }
 
-    const token = jwt.sign(
-      { userId: user._id, username: user.username },
-      SECRET_KEY,
-      { expiresIn: "1h" }
-    );
+    const token = createToken(user);
     res.json({
       message: "Success",
       token,
@@ -168,6 +168,7 @@ app.post('/api/register', async (req, res) => {
 
     res.status(201).json({ 
       message: "User created successfully",
+      token: createToken(user),
       user: {
         username: user.username,
         userId: user._id,
@@ -361,14 +362,14 @@ app.post('/verify', (req, res) => {
 
 const User = require('./models/user');
 
-app.post('/api/updateCategories', async (req, res) => {
+app.post('/api/updateCategories', authenticateUser, async (req, res) => {
   try {
-    const { userId, selectedCategories } = req.body;
+    const { selectedCategories } = req.body || {};
     
     // Validate inputs
-    if (!userId || !Array.isArray(selectedCategories)) {
+    if (!Array.isArray(selectedCategories)) {
       return res.status(400).json({ 
-        message: "Invalid input: userId and selectedCategories array required" 
+        message: "Invalid input: selectedCategories array required" 
       });
     }
 
@@ -389,7 +390,7 @@ app.post('/api/updateCategories', async (req, res) => {
 
     // Update user's vector in database
     const updatedUser = await userModel.findByIdAndUpdate(
-      userId,
+      req.user.userId,
       { vector: vector },
       { 
         new: true,

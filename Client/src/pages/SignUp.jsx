@@ -44,6 +44,7 @@ export default function Signup() {
             const response = await axios.post('http://localhost:5000/api/register', formData);
             
             if (response.status === 201) {
+                localStorage.setItem('authToken', response.data.token);
                 localStorage.setItem('userId', response.data.user.userId);
                 localStorage.setItem('username', response.data.user.username);
                 navigate('/topics');
