@@ -1,4 +1,4 @@
-
+require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -9,7 +9,6 @@ const { PythonShell } = require('python-shell');
 const fs = require('fs');
 const path = require("path");
 const { exec } = require("child_process");
-const schedule = require("node-schedule");
 const jwt = require("jsonwebtoken");
 const validator = require("validator");
 
@@ -52,40 +51,63 @@ app.get('/api/test-cors', (req, res) => {
   });
 });
 
-mongoose.connect("mongodb://127.0.0.1:27017/User_Details");
+mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/User_Details");
 
-const SECRET_KEY = "SoftwareEngineering";
+const SECRET_KEY = process.env.JWT_SECRET;
+if (!SECRET_KEY) {
+  console.error("JWT_SECRET is not set. Copy Server/.env.example to Server/.env and set it.");
+  process.exit(1);
+}
 
-app.post('/login', (req, res) => {
-  const { username, password } = req.body;
-  userModel.findOne({ username: username })
-    .then(user => {
-      if (user) {
-        if (user.password === password) {
-          const token = jwt.sign(
-            { 
-              userId: user._id, 
-              username: user.username
-            }, 
-            SECRET_KEY, 
-            { expiresIn: "1h" }
-          );
-          res.json({ 
-            message: "Success", 
-            token,
-            user: {
-              username: user.username,
-              userId: user._id
-            }
-          });
-        } else {
-          res.json({ message: "The password is Incorrect" });
-        }
-      } else {
-        res.json({ message: "No record existed" });
+const PYTHON = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+
+const SALT_ROUNDS = 10;
+const isBcryptHash = (value) => /^\$2[aby]\$\d{2}\$.{53}$/.test(value || "");
+
+// Accounts created before passwords were hashed still hold plain text.
+// They are upgraded to a hash the next time the user signs in.
+const verifyPassword = async (user, password) => {
+  if (isBcryptHash(user.password)) {
+    return bcrypt.compare(password, user.password);
+  }
+  if (!user.password || user.password !== password) return false;
+  const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  await userModel.updateOne({ _id: user._id }, { password: hash });
+  return true;
+};
+
+app.post('/login', async (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: "Username and password are required" });
+    }
+
+    const user = await userModel.findOne({ username });
+    if (!user) {
+      return res.json({ message: "No record existed" });
+    }
+    if (!(await verifyPassword(user, password))) {
+      return res.json({ message: "The password is Incorrect" });
+    }
+
+    const token = jwt.sign(
+      { userId: user._id, username: user.username },
+      SECRET_KEY,
+      { expiresIn: "1h" }
+    );
+    res.json({
+      message: "Success",
+      token,
+      user: {
+        username: user.username,
+        userId: user._id
       }
-    })
-    .catch(err => res.json({ message: "Error occurred", error: err }));
+    });
+  } catch (err) {
+    console.error("Login error:", err);
+    res.status(500).json({ message: "An error occurred during login" });
+  }
 });
 
 app.post('/api/register', async (req, res) => {
@@ -97,6 +119,10 @@ app.post('/api/register', async (req, res) => {
       return res.status(400).json({ 
         message: "All fields are required" 
       });
+    }
+
+    if ([username, password, email].some((value) => typeof value !== 'string')) {
+      return res.status(400).json({ message: "Invalid input" });
     }
 
     // Username validation
@@ -130,13 +156,12 @@ app.post('/api/register', async (req, res) => {
     }
 
     // Hash password
-    // const salt = await bcrypt.genSalt(10);
-    // const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
     // Create user
     const user = await userModel.create({ 
       username: username.toLowerCase(),
-      password: password,
+      password: hashedPassword,
       email: email.toLowerCase(),
       vector: Array(17).fill(0),
     });
@@ -161,9 +186,6 @@ app.post('/api/register', async (req, res) => {
 // Authentication middleware
 const authenticateUser = async (req, res, next) => {
   try {
-    console.log("Authorization header in middleware:", req.headers.authorization);
-    console.log("Authorization header:");
-    console.log("Authorization header:", req.headers.authorization);
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -174,15 +196,9 @@ const authenticateUser = async (req, res, next) => {
 
     const token = authHeader.split(' ')[1];
     
-    // Debug log
-    console.log("Received token:", token);
-
     try {
       const decoded = jwt.verify(token, SECRET_KEY);
       
-      // Debug log
-      console.log("Decoded token:", decoded);
-
       // Verify user exists in database
       const user = await userModel.findById(decoded.userId);
       if (!user) {
@@ -201,12 +217,6 @@ const authenticateUser = async (req, res, next) => {
     return res.status(500).json({ message: "Authentication error" });
   }
 };
-
-app.use((req, res, next) => {
-  console.log(`Incoming request: ${req.method} ${req.url}`);
-  console.log("Headers:", req.headers);
-  next();
-});
 
 // Personalized news endpoint
 app.get('/api/personalized-news', authenticateUser, async (req, res) => {
@@ -296,7 +306,7 @@ app.get('/api/personalized-news', authenticateUser, async (req, res) => {
     // Run Python script with promise
     await new Promise((resolve, reject) => {
       PythonShell.run(pythonScriptPath, {
-        pythonPath: 'python',
+        pythonPath: PYTHON,
         pythonOptions: ['-u'],
       }).then(() => {
         resolve();
@@ -335,7 +345,6 @@ app.get('/api/personalized-news', authenticateUser, async (req, res) => {
 });
 
 app.post('/verify', (req, res) => {
-  console.log("Authorization header:");
   const token = req.headers.authorization?.split(" ")[1];
   if (!token) return res.status(401).json({ message: "Unauthorized" });
   jwt.verify(token, SECRET_KEY, (err, decoded) => {
@@ -486,7 +495,7 @@ app.post('/api/update-like', authenticateUser, async (req, res) => {
 
     await new Promise((resolve, reject) => {
       PythonShell.run(pythonScriptPath, {
-        pythonPath: 'python',
+        pythonPath: PYTHON,
         pythonOptions: ['-u'],
       }).then(() => {
         resolve();
@@ -593,7 +602,7 @@ app.post('/api/update-dislike', authenticateUser, async (req, res) => {
 
     await new Promise((resolve, reject) => {
       PythonShell.run(pythonScriptPath, {
-        pythonPath: 'python',
+        pythonPath: PYTHON,
         pythonOptions: ['-u'],
       }).then(() => {
         resolve();
@@ -634,7 +643,7 @@ const scraperScriptPath = path.join(__dirname, "news-scraper.py");
 const jsonFilePath = path.join(__dirname, "news.json");
 const runScraper = () => {
   console.log("Running scraper...");
-  const scraperProcess = exec(`python "${scraperScriptPath}"`);
+  const scraperProcess = exec(`"${PYTHON}" "${scraperScriptPath}"`);
   scraperProcess.stdout.on("data", (data) => console.log(`[SCRAPER]: ${data}`));
   scraperProcess.stderr.on("data", (data) => console.error(`[SCRAPER ERROR]: ${data}`));
   scraperProcess.on("exit", (code) => console.log(`Scraper exited with code ${code}`));
@@ -649,8 +658,9 @@ app.get("/news", (req, res) => {
   }
 });
 
-//schedule.scheduleJob("0 30 22 * * *", () => runScraper());
+// To scrape daily at 22:30: cron.schedule("30 22 * * *", runScraper);
 
-app.listen(5000, () => {
-  console.log(`[${new Date().toISOString()}] Server is running on port 5000`);
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`[${new Date().toISOString()}] Server is running on port ${PORT}`);
 });

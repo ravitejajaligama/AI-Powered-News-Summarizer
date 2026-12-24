@@ -1,166 +1,82 @@
-#  *ByteNews* — News Summarized, Simplified & Spoken
+# ByteNewz
 
-> *An intelligent, voice-ready news summarizer that scrapes live headlines from Hindustan Times, compresses them with cutting-edge NLP, and speaks them aloud — for the modern mind on the move.*  
+ByteNewz is a news web app that scrapes headlines from Hindustan Times, summarizes them with a DistilBART model, and builds a personalized feed from each user's likes and dislikes. It can also read summaries aloud.
 
----
+## Features
 
-<p align="center">
-  <img src="https://img.icons8.com/color/96/news.png" alt="ByteNews Logo" width="100"/>
-</p>
+- **News scraping:** a Python scraper covering 18 categories, from national and world news to individual states and cities
+- **Summaries:** the `sshleifer/distilbart-cnn-12-6` model from Hugging Face
+- **Personalized feed:** each user has category weights that change with every like and dislike
+- **Text-to-speech:** summaries read aloud with the browser's Web Speech API
+- **Accounts:** sign-up and sign-in with bcrypt password hashing and JWT
 
-<h1 align="center">ByteNews</h1>
-<p align="center">
-  <em>“Don’t scroll. Just know.”</em><br>
-  <strong>Consume news 10x faster — with summaries, categories, and voice.</strong>
-</p>
+## Tech stack
 
-<p align="center">
-  <a href="#"><img src="https://img.shields.io/badge/React-18.2.0-blue.svg" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/Node.js-20.0.0-brightgreen.svg" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/Deployed-Vercel-black?logo=vercel" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/OpenAI-GPT-FF7F50.svg" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey.svg" /></a>
-</p>
+| Part | Technology |
+|---|---|
+| Client | React, React Router, Vite, Axios |
+| Server | Node.js, Express |
+| Database | MongoDB with Mongoose |
+| Scraping | Python, Requests, Beautiful Soup |
+| Summaries | Hugging Face Transformers (DistilBART) |
 
----
+## Project structure
 
-##  Core Features
+```
+Client/                     React app
+Server/index.js             REST API
+Server/models/              Mongoose models
+Server/news-scraper.py      Scrapes and summarizes articles
+Server/personalize_news.py  Builds a user's feed from their category weights
+Server/weight_processsor.py Updates category weights after a like or dislike
+Server/news.json            Latest scraped articles
+```
 
--  *AI-Powered Summarization*  
-  Get crisp, digestible summaries powered by GPT or HuggingFace Transformers.
+## Run it locally
 
--  *Live Web Scraping from Hindustan Times*  
-  Stay up to date with real-time article fetching using Puppeteer.
+You need Node.js 20 or later, Python 3, and MongoDB on port 27017.
 
--  *Smart Categorization*  
-  Automatically tags news into categories: Politics, Tech, Sports, Entertainment, and more.
+**1. Start the server:**
 
--  *Voice Integration*  
-  Listen to news summaries via the Web Speech API — perfect for multitasking.
-
--  *Modern, Animated Interface*  
-  Delightful UI powered by Tailwind CSS + AOS animations for smooth, reactive experiences.
-
----
-
-##  Tech Stack
-
-| Layer       | Tech                                                                 |
-|-------------|----------------------------------------------------------------------|
-| *Frontend* | React, Tailwind CSS, AOS                                            |
-| *Backend*  | Express.js, Node.js, Puppeteer (Web Scraping)                                   |
-| *AI/NLP*   | OpenAI GPT / HuggingFace Transformers                               |
-| *Audio*    | Web Speech API                                                      |
-
----
-
-##  Meet the Team
-
-> The brains and brawn behind ByteNews 
-
-| Name        | Role                                               |
-|-------------|----------------------------------------------------|
-| *Sameeth*  | Frontend Development                              |
-| *Ajay*     | Frontend Development                              |
-| *Tejkiran* | Backend Development                               |
-| *Raviteja* | Web Scraping, Personalization, Frontend           |
-| *Aasish*   | Web Scraping, Personalization, Frontend           |
-| *Rahul*    | UI/UX Design                                      |
-
-> Want profile pictures and socials linked? Ping us and we’ll plug them in!
-
----
-
-##  Installation Guide
-
-###  Clone the Repository
-
-bash
-git clone https://github.com/your-username/news-article-summarizer.git
-cd news-article-summarizer
-
-
-###  Install Frontend Dependencies
-
-bash
+```bash
+cd Server
 npm install
+cp .env.example .env
+```
 
+Set `JWT_SECRET` in `.env`. You can generate one with `openssl rand -hex 32`. Then run:
 
-###  Environment Variables
+```bash
+npm start
+```
 
-Create a .env file:
+The API runs on <http://localhost:5000>. On macOS, AirPlay Receiver may already be using port 5000. If so, turn it off in System Settings, because the client expects this port.
 
-env
-VITE_OPENAI_API_KEY=your_openai_api_key_here
+**2. Start the client in a second terminal:**
 
-
-###  Run the Frontend
-
-bash
+```bash
+cd Client
+npm install
 npm run dev
+```
 
+Open <http://localhost:5173>.
 
-###  Scraper Setup
+**3. Refresh the news (optional).** The repository includes scraped sample articles, so the app works without this step. The first run downloads the DistilBART model. On Windows, use `python` instead of `python3`.
 
-bash
-cd scraper
-node scrape.js
+```bash
+cd Server
+python3 -m pip install -r requirements.txt
+python3 news-scraper.py
+```
 
+## Team
 
----
-
-##  Project Structure
-
-
-├── public/
-├── src/
-│   ├── components/        # UI Elements
-│   ├── pages/             # Route Views
-│   ├── utils/             # Helpers & Logic
-│   └── App.jsx
-├── scraper/
-│   └── scrape.js          # Puppeteer Script
-├── .env
-├── package.json
-└── README.md
-
-
----
-
-##  Screenshots
-
-> Add your visuals here for homepage, summary page, and voice playback UI.
-
-
- Example:
-![Homepage](./screenshots/homepage.png)
-![Summary Page](./screenshots/summary-page.png)
-
-
----
-
-##  Demo Video
-
-> Embed or link your demo video here once recorded.
-
----
-
-##  What's Next?
-
--  Support for TOI, Indian Express & more
--  User login with saved history
--  Multilingual news summarization
--  Sentiment analysis & bias detection
-
----
-
-##  Contributing
-
-Open a PR, suggest features, or fix bugs. We love collaborators!
-
----
-
-
-<p align="center">
-  Made with Dedication and Hardwork by Team ByteNews
-</p>
+| Name | Role |
+|---|---|
+| Sameeth | Frontend development |
+| Ajay | Frontend development |
+| Tejkiran | Backend development |
+| Raviteja | Web scraping, personalization, frontend |
+| Aasish | Web scraping, personalization, frontend |
+| Rahul | UI/UX design |
