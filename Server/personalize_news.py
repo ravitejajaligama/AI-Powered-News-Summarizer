@@ -90,17 +90,17 @@ def main():
         
         # Load existing weightages or create new ones
         print("Loading weightages...")
-        weightages = load_data("data\category_weightages.json")
+        weightages = load_data("data/category_weightages.json")
         if not weightages:
             print("Creating new category weightages file...")
             weightages = default_weightages
-            save_data(weightages, "data\category_weightages.json")
+            save_data(weightages, "data/category_weightages.json")
         else:
             # Update existing weightages with any missing categories
             for category in default_weightages:
                 if category not in weightages:
                     weightages[category] = 0
-            save_data(weightages, "data\category_weightages.json")
+            save_data(weightages, "data/category_weightages.json")
 
         # Load news data
         print("Loading news data...")

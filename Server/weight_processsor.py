@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 
 class WeightProcessor:
-    def __init__(self, input_file="Data/category_weightages2.json", output_file="Data/category_weightages.json", log_file="Data/interaction_logs.txt"):
+    def __init__(self, input_file="data/category_weightages2.json", output_file="data/category_weightages.json", log_file="data/interaction_logs.txt"):
         self.input_file = input_file
         self.output_file = output_file
         self.log_file = log_file
